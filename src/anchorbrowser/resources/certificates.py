@@ -35,7 +35,8 @@ class CertificatesResource(SyncAPIResource):
         Once uploaded, reference the certificate by name when creating sessions to trust services
         using that CA.
 
-        See [CA Certificates documentation](/advanced/ca-certificates) for more details.
+        See [CA Certificates documentation](https://docs.anchorbrowser.io/advanced/ca-certificates)
+        for more details.
 
         Args:
           file: Certificate file (.crt, .pem, .cer, or .der format)
@@ -126,7 +127,8 @@ class AsyncCertificatesResource(AsyncAPIResource):
         Once uploaded, reference the certificate by name when creating sessions to trust services
         using that CA.
 
-        See [CA Certificates documentation](/advanced/ca-certificates) for more details.
+        See [CA Certificates documentation](https://docs.anchorbrowser.io/advanced/ca-certificates)
+        for more details.
 
         Args:
           file: Certificate file (.crt, .pem, .cer, or .der format)

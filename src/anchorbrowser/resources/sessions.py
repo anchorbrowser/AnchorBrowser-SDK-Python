@@ -32,7 +32,6 @@ class SessionsResource(SyncAPIResource):
         created_to: str | NotGiven = not_given,
         batch_id: str | NotGiven = not_given,
         task_initiated: bool | NotGiven = not_given,
-        playground: bool | NotGiven = not_given,
         proxy: bool | NotGiven = not_given,
         extra_stealth: bool | NotGiven = not_given,
         profile_name: str | NotGiven = not_given,
@@ -62,7 +61,6 @@ class SessionsResource(SyncAPIResource):
           created_to: Include sessions created at or before this timestamp (ISO 8601).
           batch_id: Filter by batch identifier.
           task_initiated: Filter by whether the session was task-initiated.
-          playground: Filter by whether the session is a playground session.
           proxy: Filter by whether proxy was active for the session.
           extra_stealth: Filter by whether extra stealth mode was active.
           profile_name: Case-insensitive partial match on browser profile name.
@@ -88,7 +86,6 @@ class SessionsResource(SyncAPIResource):
                         "created_to": created_to,
                         "batch_id": batch_id,
                         "task_initiated": task_initiated,
-                        "playground": playground,
                         "proxy": proxy,
                         "extra_stealth": extra_stealth,
                         "profile_name": profile_name,
@@ -105,6 +102,8 @@ class SessionsResource(SyncAPIResource):
         browser: params.BrowserConfig | NotGiven = not_given,
         integrations: Iterable[params.Integration] | NotGiven = not_given,
         identities: Iterable[Dict[str, object]] | NotGiven = not_given,
+        identity_skip_validation: bool | NotGiven = not_given,
+        identity_async_auth: bool | NotGiven = not_given,
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
@@ -122,11 +121,24 @@ class SessionsResource(SyncAPIResource):
           integrations: Array of integrations to load in the browser session. Integrations must be
           previously created using the Integrations API.
           identities: Activates an authenticated session.
+          identity_skip_validation: When `true` (default), skip profile validation for active
+          identities and reuse the saved
+          browser profile. Set to `false` to validate the profile and re-authenticate if it is no
+          longer signed in. Pending identities still authenticate on first use.
+          identity_async_auth: Run identity authentication in the background and return the session
+          immediately.
         """
         return self._post(
             "/v1/sessions",
             body=strip_not_given(
-                {"session": session, "browser": browser, "integrations": integrations, "identities": identities}
+                {
+                    "session": session,
+                    "browser": browser,
+                    "integrations": integrations,
+                    "identities": identities,
+                    "identity_skip_validation": identity_skip_validation,
+                    "identity_async_auth": identity_async_auth,
+                }
             ),
             options=make_request_options(
                 extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
@@ -141,6 +153,8 @@ class SessionsResource(SyncAPIResource):
         browser: params.BrowserConfig | NotGiven = not_given,
         integrations: Iterable[params.Integration] | NotGiven = not_given,
         identities: Iterable[Dict[str, object]] | NotGiven = not_given,
+        identity_skip_validation: bool | NotGiven = not_given,
+        identity_async_auth: bool | NotGiven = not_given,
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
@@ -161,11 +175,24 @@ class SessionsResource(SyncAPIResource):
           integrations: Array of integrations to load in the browser session. Integrations must be
           previously created using the Integrations API.
           identities: Activates an authenticated session.
+          identity_skip_validation: When `true` (default), skip profile validation for active
+          identities and reuse the saved
+          browser profile. Set to `false` to validate the profile and re-authenticate if it is no
+          longer signed in. Pending identities still authenticate on first use.
+          identity_async_auth: Run identity authentication in the background and return the session
+          immediately.
         """
         return self._post(
             "/v1/sessions/async",
             body=strip_not_given(
-                {"session": session, "browser": browser, "integrations": integrations, "identities": identities}
+                {
+                    "session": session,
+                    "browser": browser,
+                    "integrations": integrations,
+                    "identities": identities,
+                    "identity_skip_validation": identity_skip_validation,
+                    "identity_async_auth": identity_async_auth,
+                }
             ),
             options=make_request_options(
                 extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
@@ -233,7 +260,6 @@ class SessionsResource(SyncAPIResource):
         created_to: str | NotGiven = not_given,
         batch_id: str | NotGiven = not_given,
         task_initiated: bool | NotGiven = not_given,
-        playground: bool | NotGiven = not_given,
         proxy: bool | NotGiven = not_given,
         extra_stealth: bool | NotGiven = not_given,
         profile_name: str | NotGiven = not_given,
@@ -256,7 +282,6 @@ class SessionsResource(SyncAPIResource):
           created_to: Include sessions created at or before this timestamp (ISO 8601).
           batch_id: Filter sessions by batch identifier.
           task_initiated: Filter by whether the session was initiated by a task.
-          playground: Filter by whether the session is a playground session.
           proxy: Filter by whether proxy was active for the session.
           extra_stealth: Filter by whether extra stealth mode was active for the session.
           profile_name: Filter sessions by browser profile name (case-insensitive partial match).
@@ -276,7 +301,6 @@ class SessionsResource(SyncAPIResource):
                         "created_to": created_to,
                         "batch_id": batch_id,
                         "task_initiated": task_initiated,
-                        "playground": playground,
                         "proxy": proxy,
                         "extra_stealth": extra_stealth,
                         "profile_name": profile_name,
@@ -403,6 +427,92 @@ class SessionsResource(SyncAPIResource):
             cast_to=models.SuccessResponse,
         )
 
+    def get_session_tags(
+        self,
+        session_id: str,
+        *,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionTagsResponse:
+        """
+        Get Session Tags
+
+        Retrieves the tags associated with a specific browser session.
+
+        Args:
+          session_id: The ID of the session to retrieve tags for.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        return self._get(
+            path_template("/v1/sessions/{session_id}/tags", session_id=session_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionTagsResponse,
+        )
+
+    def put_session_tags(
+        self,
+        session_id: str,
+        *,
+        tags: Iterable[str],
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionTagsMutationResponse:
+        """
+        Put Session Tags
+
+        Create or replace tags on a browser session. This overwrites any existing tags
+        with the provided list. See [Session
+        Tags](https://docs.anchorbrowser.io/advanced/session-tags).
+
+        Args:
+          session_id: The ID of the session to update tags for.
+          tags: Tags to set on the session. Replaces any existing tags.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        return self._put(
+            path_template("/v1/sessions/{session_id}/tags", session_id=session_id),
+            body=strip_not_given({"tags": tags}),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionTagsMutationResponse,
+        )
+
+    def delete_session_tags(
+        self,
+        session_id: str,
+        *,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionTagsMutationResponse:
+        """
+        Delete Session Tags
+
+        Clears all tags from a browser session.
+
+        Args:
+          session_id: The ID of the session to clear tags for.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        return self._delete(
+            path_template("/v1/sessions/{session_id}/tags", session_id=session_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionTagsMutationResponse,
+        )
+
     def get_session_pages(
         self,
         session_id: str,
@@ -430,11 +540,162 @@ class SessionsResource(SyncAPIResource):
             cast_to=models.SessionsGetSessionPagesResponse,
         )
 
+    def create_session_tokens(
+        self,
+        session_id: str,
+        *,
+        scopes: Iterable[Literal["live_view_read_only", "live_view", "cdp"]] | NotGiven = not_given,
+        allowed_ips: Iterable[str] | NotGiven = not_given,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionsCreateSessionTokensResponse:
+        """
+        Create Session Tokens
+
+        Mint URLs for a running session that can be handed to end users without exposing the
+        session id.
+        Each scope gets its own token, carried as `?token=` in the URL:
+
+        - `live_view_read_only`: watch the browser only.
+        - `live_view`: watch and interact with the browser.
+        - `cdp`: full CDP control.
+
+        Every call mints new tokens. A token stops working when the session ends or when it is
+        revoked.
+        Each token in `tokens` has a non-secret `id`: keep the id to get or revoke the token later,
+        and hand
+        out only the URL.
+        On a session created with `live_view.read_only`, `live_view` is watch-only too:
+        `live_view_url` is the
+        read-only URL.
+
+        The first token makes the session token-only, as `scoped_access` does: new connections with
+        only
+        `?sessionId=` are refused from then on, even after the tokens are revoked. Connections
+        already open stay up.
+
+        Args:
+          session_id: The ID of the running session.
+          scopes: Token scopes to mint. Omit or pass an empty list to mint every scope the session
+          can serve: all three, only `cdp` on a headless session, and no `live_view` on a
+          `live_view.one_time_url` session.
+          allowed_ips: Client IP addresses or CIDR ranges, IPv4 or IPv6, that the minted tokens can
+          connect from. Connections from any other address are refused with `403`. Omit for no IP
+          restriction.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        return self._post(
+            path_template("/v1/sessions/{session_id}/tokens", session_id=session_id),
+            body=strip_not_given({"scopes": scopes, "allowed_ips": allowed_ips}),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionsCreateSessionTokensResponse,
+        )
+
+    def list_session_tokens(
+        self,
+        session_id: str,
+        *,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionsListSessionTokensResponse:
+        """
+        List Session Tokens
+
+        List the live tokens minted for a running session by `session.scoped_access` or `POST
+        /v1/sessions/{session_id}/tokens`, oldest first. Returns metadata only: secrets and URLs
+        are never returned. Revoked and expired tokens are not listed.
+
+        Args:
+          session_id: The ID of the running session.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        return self._get(
+            path_template("/v1/sessions/{session_id}/tokens", session_id=session_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionsListSessionTokensResponse,
+        )
+
+    def get_session_token(
+        self,
+        session_id: str,
+        token_id: str,
+        *,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionsGetSessionTokenResponse:
+        """
+        Get Session Token
+
+        Get a token's metadata by its id. The secret and URL are never returned.
+
+        Args:
+          session_id: The ID of the running session.
+          token_id: The token `id` (`tok_...`) returned when the token was minted.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        if not token_id:
+            raise ValueError(f"Expected a non-empty value for `token_id` but received {token_id!r}")
+        return self._get(
+            path_template("/v1/sessions/{session_id}/tokens/{token_id}", session_id=session_id, token_id=token_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionsGetSessionTokenResponse,
+        )
+
+    def revoke_session_token(
+        self,
+        session_id: str,
+        token_id: str,
+        *,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SuccessResponse:
+        """
+        Revoke Session Token
+
+        Revoke a token minted for a session by its `id`. Its URL stops opening new connections;
+        connections already open stay until they close. Passing the token secret from its URL
+        instead of the id still works but is deprecated: do not pass it, always revoke by `id`.
+
+        Args:
+          session_id: The ID of the session.
+          token_id: The token `id` (`tok_...`) returned when the token was minted. The `token`
+          query parameter of a URL is still accepted but deprecated: do not pass it.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        if not token_id:
+            raise ValueError(f"Expected a non-empty value for `token_id` but received {token_id!r}")
+        return self._delete(
+            path_template("/v1/sessions/{session_id}/tokens/{token_id}", session_id=session_id, token_id=token_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SuccessResponse,
+        )
+
     def upload_file(
         self,
         session_id: str,
         *,
         file: FileTypes,
+        extract: Literal["true", "false"] | NotGiven = not_given,
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
@@ -445,11 +706,20 @@ class SessionsResource(SyncAPIResource):
 
         Upload files directly to a browser session for use with web forms and file inputs.
 
-        Files are saved to the session's uploads directory and can be referenced in CDP commands.
+        Files are saved to the session's uploads directory and can be referenced in CDP commands
+        (for example `DOM.setFileInputFiles`). The saved paths are returned in `file_paths`.
+
+        A `.zip` upload is unpacked into the uploads directory by default and the archive itself is
+        not kept. Pass `extract=false` to store the archive as-is, for example to attach the zip
+        itself to a file input.
 
         Args:
           session_id: The browser session ID
           file: File to upload to the browser session
+          extract: Whether a `.zip` upload is unpacked into the uploads directory. Defaults to
+          `true`.
+          Set to `false` to keep the archive itself so it can be attached to a file input as-is.
+          Any other value is treated as `true`. Has no effect on non-zip files.
         """
         if not session_id:
             raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
@@ -461,7 +731,11 @@ class SessionsResource(SyncAPIResource):
             body=body,
             files=files,
             options=make_request_options(
-                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=strip_not_given({"extract": extract}),
             ),
             cast_to=models.SessionsUploadFileResponse,
         )
@@ -1007,7 +1281,6 @@ class AsyncSessionsResource(AsyncAPIResource):
         created_to: str | NotGiven = not_given,
         batch_id: str | NotGiven = not_given,
         task_initiated: bool | NotGiven = not_given,
-        playground: bool | NotGiven = not_given,
         proxy: bool | NotGiven = not_given,
         extra_stealth: bool | NotGiven = not_given,
         profile_name: str | NotGiven = not_given,
@@ -1037,7 +1310,6 @@ class AsyncSessionsResource(AsyncAPIResource):
           created_to: Include sessions created at or before this timestamp (ISO 8601).
           batch_id: Filter by batch identifier.
           task_initiated: Filter by whether the session was task-initiated.
-          playground: Filter by whether the session is a playground session.
           proxy: Filter by whether proxy was active for the session.
           extra_stealth: Filter by whether extra stealth mode was active.
           profile_name: Case-insensitive partial match on browser profile name.
@@ -1063,7 +1335,6 @@ class AsyncSessionsResource(AsyncAPIResource):
                         "created_to": created_to,
                         "batch_id": batch_id,
                         "task_initiated": task_initiated,
-                        "playground": playground,
                         "proxy": proxy,
                         "extra_stealth": extra_stealth,
                         "profile_name": profile_name,
@@ -1080,6 +1351,8 @@ class AsyncSessionsResource(AsyncAPIResource):
         browser: params.BrowserConfig | NotGiven = not_given,
         integrations: Iterable[params.Integration] | NotGiven = not_given,
         identities: Iterable[Dict[str, object]] | NotGiven = not_given,
+        identity_skip_validation: bool | NotGiven = not_given,
+        identity_async_auth: bool | NotGiven = not_given,
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
@@ -1097,11 +1370,24 @@ class AsyncSessionsResource(AsyncAPIResource):
           integrations: Array of integrations to load in the browser session. Integrations must be
           previously created using the Integrations API.
           identities: Activates an authenticated session.
+          identity_skip_validation: When `true` (default), skip profile validation for active
+          identities and reuse the saved
+          browser profile. Set to `false` to validate the profile and re-authenticate if it is no
+          longer signed in. Pending identities still authenticate on first use.
+          identity_async_auth: Run identity authentication in the background and return the session
+          immediately.
         """
         return await self._post(
             "/v1/sessions",
             body=strip_not_given(
-                {"session": session, "browser": browser, "integrations": integrations, "identities": identities}
+                {
+                    "session": session,
+                    "browser": browser,
+                    "integrations": integrations,
+                    "identities": identities,
+                    "identity_skip_validation": identity_skip_validation,
+                    "identity_async_auth": identity_async_auth,
+                }
             ),
             options=make_request_options(
                 extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
@@ -1116,6 +1402,8 @@ class AsyncSessionsResource(AsyncAPIResource):
         browser: params.BrowserConfig | NotGiven = not_given,
         integrations: Iterable[params.Integration] | NotGiven = not_given,
         identities: Iterable[Dict[str, object]] | NotGiven = not_given,
+        identity_skip_validation: bool | NotGiven = not_given,
+        identity_async_auth: bool | NotGiven = not_given,
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
@@ -1136,11 +1424,24 @@ class AsyncSessionsResource(AsyncAPIResource):
           integrations: Array of integrations to load in the browser session. Integrations must be
           previously created using the Integrations API.
           identities: Activates an authenticated session.
+          identity_skip_validation: When `true` (default), skip profile validation for active
+          identities and reuse the saved
+          browser profile. Set to `false` to validate the profile and re-authenticate if it is no
+          longer signed in. Pending identities still authenticate on first use.
+          identity_async_auth: Run identity authentication in the background and return the session
+          immediately.
         """
         return await self._post(
             "/v1/sessions/async",
             body=strip_not_given(
-                {"session": session, "browser": browser, "integrations": integrations, "identities": identities}
+                {
+                    "session": session,
+                    "browser": browser,
+                    "integrations": integrations,
+                    "identities": identities,
+                    "identity_skip_validation": identity_skip_validation,
+                    "identity_async_auth": identity_async_auth,
+                }
             ),
             options=make_request_options(
                 extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
@@ -1208,7 +1509,6 @@ class AsyncSessionsResource(AsyncAPIResource):
         created_to: str | NotGiven = not_given,
         batch_id: str | NotGiven = not_given,
         task_initiated: bool | NotGiven = not_given,
-        playground: bool | NotGiven = not_given,
         proxy: bool | NotGiven = not_given,
         extra_stealth: bool | NotGiven = not_given,
         profile_name: str | NotGiven = not_given,
@@ -1231,7 +1531,6 @@ class AsyncSessionsResource(AsyncAPIResource):
           created_to: Include sessions created at or before this timestamp (ISO 8601).
           batch_id: Filter sessions by batch identifier.
           task_initiated: Filter by whether the session was initiated by a task.
-          playground: Filter by whether the session is a playground session.
           proxy: Filter by whether proxy was active for the session.
           extra_stealth: Filter by whether extra stealth mode was active for the session.
           profile_name: Filter sessions by browser profile name (case-insensitive partial match).
@@ -1251,7 +1550,6 @@ class AsyncSessionsResource(AsyncAPIResource):
                         "created_to": created_to,
                         "batch_id": batch_id,
                         "task_initiated": task_initiated,
-                        "playground": playground,
                         "proxy": proxy,
                         "extra_stealth": extra_stealth,
                         "profile_name": profile_name,
@@ -1378,6 +1676,92 @@ class AsyncSessionsResource(AsyncAPIResource):
             cast_to=models.SuccessResponse,
         )
 
+    async def get_session_tags(
+        self,
+        session_id: str,
+        *,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionTagsResponse:
+        """
+        Get Session Tags
+
+        Retrieves the tags associated with a specific browser session.
+
+        Args:
+          session_id: The ID of the session to retrieve tags for.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        return await self._get(
+            path_template("/v1/sessions/{session_id}/tags", session_id=session_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionTagsResponse,
+        )
+
+    async def put_session_tags(
+        self,
+        session_id: str,
+        *,
+        tags: Iterable[str],
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionTagsMutationResponse:
+        """
+        Put Session Tags
+
+        Create or replace tags on a browser session. This overwrites any existing tags
+        with the provided list. See [Session
+        Tags](https://docs.anchorbrowser.io/advanced/session-tags).
+
+        Args:
+          session_id: The ID of the session to update tags for.
+          tags: Tags to set on the session. Replaces any existing tags.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        return await self._put(
+            path_template("/v1/sessions/{session_id}/tags", session_id=session_id),
+            body=strip_not_given({"tags": tags}),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionTagsMutationResponse,
+        )
+
+    async def delete_session_tags(
+        self,
+        session_id: str,
+        *,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionTagsMutationResponse:
+        """
+        Delete Session Tags
+
+        Clears all tags from a browser session.
+
+        Args:
+          session_id: The ID of the session to clear tags for.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        return await self._delete(
+            path_template("/v1/sessions/{session_id}/tags", session_id=session_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionTagsMutationResponse,
+        )
+
     async def get_session_pages(
         self,
         session_id: str,
@@ -1405,11 +1789,162 @@ class AsyncSessionsResource(AsyncAPIResource):
             cast_to=models.SessionsGetSessionPagesResponse,
         )
 
+    async def create_session_tokens(
+        self,
+        session_id: str,
+        *,
+        scopes: Iterable[Literal["live_view_read_only", "live_view", "cdp"]] | NotGiven = not_given,
+        allowed_ips: Iterable[str] | NotGiven = not_given,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionsCreateSessionTokensResponse:
+        """
+        Create Session Tokens
+
+        Mint URLs for a running session that can be handed to end users without exposing the
+        session id.
+        Each scope gets its own token, carried as `?token=` in the URL:
+
+        - `live_view_read_only`: watch the browser only.
+        - `live_view`: watch and interact with the browser.
+        - `cdp`: full CDP control.
+
+        Every call mints new tokens. A token stops working when the session ends or when it is
+        revoked.
+        Each token in `tokens` has a non-secret `id`: keep the id to get or revoke the token later,
+        and hand
+        out only the URL.
+        On a session created with `live_view.read_only`, `live_view` is watch-only too:
+        `live_view_url` is the
+        read-only URL.
+
+        The first token makes the session token-only, as `scoped_access` does: new connections with
+        only
+        `?sessionId=` are refused from then on, even after the tokens are revoked. Connections
+        already open stay up.
+
+        Args:
+          session_id: The ID of the running session.
+          scopes: Token scopes to mint. Omit or pass an empty list to mint every scope the session
+          can serve: all three, only `cdp` on a headless session, and no `live_view` on a
+          `live_view.one_time_url` session.
+          allowed_ips: Client IP addresses or CIDR ranges, IPv4 or IPv6, that the minted tokens can
+          connect from. Connections from any other address are refused with `403`. Omit for no IP
+          restriction.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        return await self._post(
+            path_template("/v1/sessions/{session_id}/tokens", session_id=session_id),
+            body=strip_not_given({"scopes": scopes, "allowed_ips": allowed_ips}),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionsCreateSessionTokensResponse,
+        )
+
+    async def list_session_tokens(
+        self,
+        session_id: str,
+        *,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionsListSessionTokensResponse:
+        """
+        List Session Tokens
+
+        List the live tokens minted for a running session by `session.scoped_access` or `POST
+        /v1/sessions/{session_id}/tokens`, oldest first. Returns metadata only: secrets and URLs
+        are never returned. Revoked and expired tokens are not listed.
+
+        Args:
+          session_id: The ID of the running session.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        return await self._get(
+            path_template("/v1/sessions/{session_id}/tokens", session_id=session_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionsListSessionTokensResponse,
+        )
+
+    async def get_session_token(
+        self,
+        session_id: str,
+        token_id: str,
+        *,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SessionsGetSessionTokenResponse:
+        """
+        Get Session Token
+
+        Get a token's metadata by its id. The secret and URL are never returned.
+
+        Args:
+          session_id: The ID of the running session.
+          token_id: The token `id` (`tok_...`) returned when the token was minted.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        if not token_id:
+            raise ValueError(f"Expected a non-empty value for `token_id` but received {token_id!r}")
+        return await self._get(
+            path_template("/v1/sessions/{session_id}/tokens/{token_id}", session_id=session_id, token_id=token_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SessionsGetSessionTokenResponse,
+        )
+
+    async def revoke_session_token(
+        self,
+        session_id: str,
+        token_id: str,
+        *,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SuccessResponse:
+        """
+        Revoke Session Token
+
+        Revoke a token minted for a session by its `id`. Its URL stops opening new connections;
+        connections already open stay until they close. Passing the token secret from its URL
+        instead of the id still works but is deprecated: do not pass it, always revoke by `id`.
+
+        Args:
+          session_id: The ID of the session.
+          token_id: The token `id` (`tok_...`) returned when the token was minted. The `token`
+          query parameter of a URL is still accepted but deprecated: do not pass it.
+        """
+        if not session_id:
+            raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
+        if not token_id:
+            raise ValueError(f"Expected a non-empty value for `token_id` but received {token_id!r}")
+        return await self._delete(
+            path_template("/v1/sessions/{session_id}/tokens/{token_id}", session_id=session_id, token_id=token_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SuccessResponse,
+        )
+
     async def upload_file(
         self,
         session_id: str,
         *,
         file: FileTypes,
+        extract: Literal["true", "false"] | NotGiven = not_given,
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
@@ -1420,11 +1955,20 @@ class AsyncSessionsResource(AsyncAPIResource):
 
         Upload files directly to a browser session for use with web forms and file inputs.
 
-        Files are saved to the session's uploads directory and can be referenced in CDP commands.
+        Files are saved to the session's uploads directory and can be referenced in CDP commands
+        (for example `DOM.setFileInputFiles`). The saved paths are returned in `file_paths`.
+
+        A `.zip` upload is unpacked into the uploads directory by default and the archive itself is
+        not kept. Pass `extract=false` to store the archive as-is, for example to attach the zip
+        itself to a file input.
 
         Args:
           session_id: The browser session ID
           file: File to upload to the browser session
+          extract: Whether a `.zip` upload is unpacked into the uploads directory. Defaults to
+          `true`.
+          Set to `false` to keep the archive itself so it can be attached to a file input as-is.
+          Any other value is treated as `true`. Has no effect on non-zip files.
         """
         if not session_id:
             raise ValueError(f"Expected a non-empty value for `session_id` but received {session_id!r}")
@@ -1436,7 +1980,11 @@ class AsyncSessionsResource(AsyncAPIResource):
             body=body,
             files=files,
             options=make_request_options(
-                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=strip_not_given({"extract": extract}),
             ),
             cast_to=models.SessionsUploadFileResponse,
         )
