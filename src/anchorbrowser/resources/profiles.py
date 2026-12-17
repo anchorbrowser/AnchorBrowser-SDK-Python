@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Iterable
 
 import httpx
 
@@ -24,6 +24,7 @@ class ProfilesResource(SyncAPIResource):
         source: Literal["session"] | NotGiven = not_given,
         session_id: str | NotGiven = not_given,
         dedicated_sticky_ip: bool | NotGiven = not_given,
+        tags: Iterable[str] | NotGiven = not_given,
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
@@ -36,7 +37,7 @@ class ProfilesResource(SyncAPIResource):
         cache.
 
         Args:
-          name: The name of the profile.
+          name: Profile name, unique within your team.
           description: A description of the profile.
           source: The source of the profile data. currently only `session` is supported.
           session_id: The browser session ID is required if the source is set to `session`. The
@@ -44,6 +45,8 @@ class ProfilesResource(SyncAPIResource):
           terminates.
           dedicated_sticky_ip: Whether to use a dedicated sticky IP for this profile. Defaults to
           false.
+          tags: Custom labels to find the profile later, such as the ID of your end user. Tags
+          cannot contain commas.
         """
         return self._post(
             "/v1/profiles",
@@ -54,6 +57,7 @@ class ProfilesResource(SyncAPIResource):
                     "source": source,
                     "session_id": session_id,
                     "dedicated_sticky_ip": dedicated_sticky_ip,
+                    "tags": tags,
                 }
             ),
             options=make_request_options(
@@ -65,6 +69,7 @@ class ProfilesResource(SyncAPIResource):
     def list_profiles(
         self,
         *,
+        tags: str | NotGiven = not_given,
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
@@ -73,12 +78,21 @@ class ProfilesResource(SyncAPIResource):
         """
         List Profiles
 
-        Fetches all stored profiles.
+        Fetches all stored profiles, optionally only those with the given tags.
+
+        Args:
+          tags: Comma-separated list of profile tags to filter by, at most 50. Profiles must
+          contain all provided tags; matching ignores case. An empty value is refused with 400
+          rather than returning every profile.
         """
         return self._get(
             "/v1/profiles",
             options=make_request_options(
-                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=strip_not_given({"tags": tags}),
             ),
             cast_to=models.ProfileListResponse,
         )
@@ -108,6 +122,55 @@ class ProfilesResource(SyncAPIResource):
                 extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
             ),
             cast_to=models.ProfileResponse,
+        )
+
+    def update_profile(
+        self,
+        name: str,
+        *,
+        description: str | NotGiven = not_given,
+        tags: Iterable[str] | NotGiven = not_given,
+        source: Literal["session"] | NotGiven = not_given,
+        session_id: str | NotGiven = not_given,
+        store_cache: bool | NotGiven = not_given,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SuccessResponse:
+        """
+        Update Profile
+
+        Changes a profile's tags or description, or stores it again from a running browser session.
+
+        Args:
+          name: The name of the profile to update.
+          description: A new description for the profile.
+          tags: Replaces the profile's tags. Send an empty list to remove them all. Tags cannot
+          contain commas.
+          source: Set to `session` to store the profile again from `session_id`.
+          session_id: The running browser session to store the profile from. Required when `source`
+          is `session`.
+          store_cache: When `source` is `session`, whether to also store the browser cache.
+          Defaults to false.
+        """
+        if not name:
+            raise ValueError(f"Expected a non-empty value for `name` but received {name!r}")
+        return self._put(
+            path_template("/v1/profiles/{name}", name=name),
+            body=strip_not_given(
+                {
+                    "description": description,
+                    "tags": tags,
+                    "source": source,
+                    "session_id": session_id,
+                    "store_cache": store_cache,
+                }
+            ),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SuccessResponse,
         )
 
     def delete_profile(
@@ -147,6 +210,7 @@ class AsyncProfilesResource(AsyncAPIResource):
         source: Literal["session"] | NotGiven = not_given,
         session_id: str | NotGiven = not_given,
         dedicated_sticky_ip: bool | NotGiven = not_given,
+        tags: Iterable[str] | NotGiven = not_given,
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
@@ -159,7 +223,7 @@ class AsyncProfilesResource(AsyncAPIResource):
         cache.
 
         Args:
-          name: The name of the profile.
+          name: Profile name, unique within your team.
           description: A description of the profile.
           source: The source of the profile data. currently only `session` is supported.
           session_id: The browser session ID is required if the source is set to `session`. The
@@ -167,6 +231,8 @@ class AsyncProfilesResource(AsyncAPIResource):
           terminates.
           dedicated_sticky_ip: Whether to use a dedicated sticky IP for this profile. Defaults to
           false.
+          tags: Custom labels to find the profile later, such as the ID of your end user. Tags
+          cannot contain commas.
         """
         return await self._post(
             "/v1/profiles",
@@ -177,6 +243,7 @@ class AsyncProfilesResource(AsyncAPIResource):
                     "source": source,
                     "session_id": session_id,
                     "dedicated_sticky_ip": dedicated_sticky_ip,
+                    "tags": tags,
                 }
             ),
             options=make_request_options(
@@ -188,6 +255,7 @@ class AsyncProfilesResource(AsyncAPIResource):
     async def list_profiles(
         self,
         *,
+        tags: str | NotGiven = not_given,
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
@@ -196,12 +264,21 @@ class AsyncProfilesResource(AsyncAPIResource):
         """
         List Profiles
 
-        Fetches all stored profiles.
+        Fetches all stored profiles, optionally only those with the given tags.
+
+        Args:
+          tags: Comma-separated list of profile tags to filter by, at most 50. Profiles must
+          contain all provided tags; matching ignores case. An empty value is refused with 400
+          rather than returning every profile.
         """
         return await self._get(
             "/v1/profiles",
             options=make_request_options(
-                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=strip_not_given({"tags": tags}),
             ),
             cast_to=models.ProfileListResponse,
         )
@@ -231,6 +308,55 @@ class AsyncProfilesResource(AsyncAPIResource):
                 extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
             ),
             cast_to=models.ProfileResponse,
+        )
+
+    async def update_profile(
+        self,
+        name: str,
+        *,
+        description: str | NotGiven = not_given,
+        tags: Iterable[str] | NotGiven = not_given,
+        source: Literal["session"] | NotGiven = not_given,
+        session_id: str | NotGiven = not_given,
+        store_cache: bool | NotGiven = not_given,
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> models.SuccessResponse:
+        """
+        Update Profile
+
+        Changes a profile's tags or description, or stores it again from a running browser session.
+
+        Args:
+          name: The name of the profile to update.
+          description: A new description for the profile.
+          tags: Replaces the profile's tags. Send an empty list to remove them all. Tags cannot
+          contain commas.
+          source: Set to `session` to store the profile again from `session_id`.
+          session_id: The running browser session to store the profile from. Required when `source`
+          is `session`.
+          store_cache: When `source` is `session`, whether to also store the browser cache.
+          Defaults to false.
+        """
+        if not name:
+            raise ValueError(f"Expected a non-empty value for `name` but received {name!r}")
+        return await self._put(
+            path_template("/v1/profiles/{name}", name=name),
+            body=strip_not_given(
+                {
+                    "description": description,
+                    "tags": tags,
+                    "source": source,
+                    "session_id": session_id,
+                    "store_cache": store_cache,
+                }
+            ),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=models.SuccessResponse,
         )
 
     async def delete_profile(
